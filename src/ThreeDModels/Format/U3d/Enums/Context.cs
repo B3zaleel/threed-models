@@ -4,7 +4,11 @@ public static class Context
 {
     public const uint MotionSignTime = 1;
     public const uint MotionDiffTime = 2;
+    public const uint MotionSignDisplacement = 3;
+    public const uint MotionDiffDisplacement = 4;
+    public const uint MotionSignRotation = 5;
     public const uint MotionDiffRotation = 6;
+    public const uint MotionSignScale = 7;
     public const uint MotionDiffScale = 8;
     public const uint BaseShadingID = 1;
     public const uint NumNewFaces = 1;
