@@ -95,4 +95,9 @@ internal static class Constants
     {
         return prediction + (1 - 2 * sign) * difference * factor;
     }
+
+    public static uint Quantize(float prediction, float value, float factor, byte sign = 0)
+    {
+        return (uint)(Math.Abs(value - prediction) * factor + 0.5f);
+    }
 }
