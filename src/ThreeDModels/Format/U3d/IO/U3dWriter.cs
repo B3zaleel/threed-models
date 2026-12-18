@@ -80,7 +80,7 @@ public class U3dWriter
         { BlockTypes.MaterialResource, MaterialResourceSerialization.Write },
         { BlockTypes.TextureDeclaration, TextureDeclarationSerialization.Write },
         { BlockTypes.TextureContinuation, TextureContinuationSerialization.Write },
-        // { BlockTypes.MotionResource, MotionResourceSerialization.Write },
+        { BlockTypes.MotionResource, MotionResourceSerialization.Write },
     };
 
     public void Write(string path, U3d u3d)
@@ -489,10 +489,7 @@ public class U3dWriter
     }
 
     public static int Sign(float prediction, float value) => prediction > value ? 1 : 0;
-    // public static uint QuantizedPrediction(float prediction, float value, float factor)
-    // {
-    //     return (uint)Math.Abs(value - prediction) * (1 / factor) + 0.5;
-    // }
+
     public DataBlock? GetNamedBlock(string name, UInt32 chainIndex)
     {
         var block = DataBlocks.Find(block => block is INamedBlock namedBlock && namedBlock.Name == name);

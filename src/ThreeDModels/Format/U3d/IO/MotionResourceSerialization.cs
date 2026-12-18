@@ -172,10 +172,129 @@ public class MotionResourceSerialization
 
     public static void Write(DataBlock dataBlock, U3dWriter u3dWriter)
     {
-        // TODO: implement write functionality
         if (dataBlock is not MotionResource motionResource)
         {
             throw new InvalidOperationException($"Can only write a type of {nameof(MotionResource)}");
+        }
+        u3dWriter.WriteString(motionResource.Name);
+        u3dWriter.WriteU32((uint)motionResource.MotionTracks.Count);
+        u3dWriter.WriteF32(motionResource.TimeInverseQuant);
+        u3dWriter.WriteF32(motionResource.RotationInverseQuant);
+        foreach (var motionTrack in motionResource.MotionTracks)
+        {
+            u3dWriter.WriteString(motionTrack.Name);
+            u3dWriter.WriteU32((uint)motionTrack.KeyFrames.Count);
+            u3dWriter.WriteF32(motionTrack.DisplacementInverseQuant);
+            u3dWriter.WriteF32(motionTrack.ScaleInverseQuant);
+            var predictedKeyFrame = new KeyFrame()
+            {
+                Time = 0,
+                Displacement = [0, 0, 0],
+                Rotation = [0, 0, 0, 0],
+                Scale = [1, 1, 1],
+            };
+
+            for (int i = 0; i < motionTrack.KeyFrames.Count; i++)
+            {
+                if (i == 0 || i == motionTrack.KeyFrames.Count - 1)
+                {
+                    // write unquantized values
+                    u3dWriter.WriteF32(motionTrack.KeyFrames[i].Time - predictedKeyFrame.Time);
+                    u3dWriter.WriteF32(motionTrack.KeyFrames[i].Displacement[0] - predictedKeyFrame.Displacement[0]);
+                    u3dWriter.WriteF32(motionTrack.KeyFrames[i].Displacement[1] - predictedKeyFrame.Displacement[1]);
+                    u3dWriter.WriteF32(motionTrack.KeyFrames[i].Displacement[2] - predictedKeyFrame.Displacement[2]);
+                    u3dWriter.WriteF32(motionTrack.KeyFrames[i].Rotation[0]);
+                    u3dWriter.WriteF32(motionTrack.KeyFrames[i].Rotation[1]);
+                    u3dWriter.WriteF32(motionTrack.KeyFrames[i].Rotation[2]);
+                    u3dWriter.WriteF32(motionTrack.KeyFrames[i].Rotation[3]);
+                    u3dWriter.WriteF32(motionTrack.KeyFrames[i].Scale[0] - predictedKeyFrame.Scale[0]);
+                    u3dWriter.WriteF32(motionTrack.KeyFrames[i].Scale[1] - predictedKeyFrame.Scale[1]);
+                    u3dWriter.WriteF32(motionTrack.KeyFrames[i].Scale[2] - predictedKeyFrame.Scale[2]);
+                }
+                else
+                {
+                    var timeDifferential = Constants.Quantize(
+                        prediction: predictedKeyFrame.Time,
+                        value: motionTrack.KeyFrames[i].Time,
+                        factor: motionResource.TimeInverseQuant
+                    );
+                    u3dWriter.WriteCompressedU8(Context.MotionSignTime, (byte)(motionTrack.KeyFrames[i].Time > 0 ? 0 : 0b1u), false);
+                    u3dWriter.WriteCompressedU32(Context.MotionDiffTime, timeDifferential, false);
+                    // displacement
+                    var displacementXDifferential = Constants.Quantize(
+                        prediction: predictedKeyFrame.Displacement[0],
+                        value: motionTrack.KeyFrames[i].Displacement[0],
+                        factor: motionTrack.DisplacementInverseQuant
+                    );
+                    var displacementYDifferential = Constants.Quantize(
+                        prediction: predictedKeyFrame.Displacement[1],
+                        value: motionTrack.KeyFrames[i].Displacement[1],
+                        factor: motionTrack.DisplacementInverseQuant
+                    );
+                    var displacementZDifferential = Constants.Quantize(
+                        prediction: predictedKeyFrame.Displacement[2],
+                        value: motionTrack.KeyFrames[i].Displacement[2],
+                        factor: motionTrack.DisplacementInverseQuant
+                    );
+                    u3dWriter.WriteCompressedU8(Context.MotionSignDisplacement,
+                        (byte)((motionTrack.KeyFrames[i].Displacement[0] > 0 ? 0u : 0b1u) |
+                        (motionTrack.KeyFrames[i].Displacement[1] > 0 ? 0u : 0b10u) |
+                        (motionTrack.KeyFrames[i].Displacement[2] > 0 ? 0u : 0b100u)), false);
+                    u3dWriter.WriteCompressedU32(Context.MotionDiffDisplacement, displacementXDifferential, false);
+                    u3dWriter.WriteCompressedU32(Context.MotionDiffDisplacement, displacementYDifferential, false);
+                    u3dWriter.WriteCompressedU32(Context.MotionDiffDisplacement, displacementZDifferential, false);
+                    // rotation
+                    var rotationQuart = new Quaternion(new Vector3(motionTrack.KeyFrames[i].Rotation[1], motionTrack.KeyFrames[i].Rotation[2], motionTrack.KeyFrames[i].Rotation[3]), motionTrack.KeyFrames[i].Rotation[0]);
+                    var predictedQuart = new Quaternion(new Vector3(predictedKeyFrame.Rotation[1], predictedKeyFrame.Rotation[2], predictedKeyFrame.Rotation[3]), predictedKeyFrame.Rotation[0]);
+                    var differenceQuart = rotationQuart / predictedQuart;
+                    var rotationXDifferential = Constants.Quantize(
+                        prediction: 0,
+                        value: differenceQuart.X,
+                        factor: motionResource.RotationInverseQuant
+                    );
+                    var rotationYDifferential = Constants.Quantize(
+                        prediction: 0,
+                        value: differenceQuart.Y,
+                        factor: motionResource.RotationInverseQuant
+                    );
+                    var rotationZDifferential = Constants.Quantize(
+                        prediction: 0,
+                        value: differenceQuart.Z,
+                        factor: motionResource.RotationInverseQuant
+                    );
+                    u3dWriter.WriteCompressedU8(Context.MotionSignRotation,
+                        (byte)((motionTrack.KeyFrames[i].Rotation[1] > 0 ? 0u : 0b1u) |
+                        (motionTrack.KeyFrames[i].Rotation[2] > 0 ? 0u : 0b10u) |
+                        (motionTrack.KeyFrames[i].Rotation[3] > 0 ? 0u : 0b100u)), false);
+                    u3dWriter.WriteCompressedU32(Context.MotionDiffRotation, rotationXDifferential, false);
+                    u3dWriter.WriteCompressedU32(Context.MotionDiffRotation, rotationYDifferential, false);
+                    u3dWriter.WriteCompressedU32(Context.MotionDiffRotation, rotationZDifferential, false);
+                    // scale
+                    var scaleXDifferential = Constants.Quantize(
+                        prediction: predictedKeyFrame.Scale[0],
+                        value: motionTrack.KeyFrames[i].Scale[0],
+                        factor: motionTrack.ScaleInverseQuant
+                    );
+                    var scaleYDifferential = Constants.Quantize(
+                        prediction: predictedKeyFrame.Scale[1],
+                        value: motionTrack.KeyFrames[i].Scale[1],
+                        factor: motionTrack.ScaleInverseQuant
+                    );
+                    var scaleZDifferential = Constants.Quantize(
+                        prediction: predictedKeyFrame.Scale[2],
+                        value: motionTrack.KeyFrames[i].Scale[2],
+                        factor: motionTrack.ScaleInverseQuant
+                    );
+                    u3dWriter.WriteCompressedU8(Context.MotionSignDisplacement,
+                        (byte)((motionTrack.KeyFrames[i].Scale[0] > 0 ? 0u : 0b1u) |
+                        (motionTrack.KeyFrames[i].Scale[1] > 0 ? 0u : 0b10u) |
+                        (motionTrack.KeyFrames[i].Scale[2] > 0 ? 0u : 0b100u)), false);
+                    u3dWriter.WriteCompressedU32(Context.MotionDiffScale, scaleXDifferential, false);
+                    u3dWriter.WriteCompressedU32(Context.MotionDiffScale, scaleYDifferential, false);
+                    u3dWriter.WriteCompressedU32(Context.MotionDiffScale, scaleZDifferential, false);
+                }
+                predictedKeyFrame = motionTrack.KeyFrames[i];
+            }
         }
     }
 }
