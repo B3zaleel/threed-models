@@ -84,7 +84,7 @@ public class U3dReader
         { BlockTypes.MaterialResource, MaterialResourceSerialization.Read },
         { BlockTypes.TextureDeclaration, TextureDeclarationSerialization.Read },
         { BlockTypes.TextureContinuation, TextureContinuationSerialization.Read },
-        // { BlockTypes.MotionResource, MotionResourceSerialization.Read },
+        { BlockTypes.MotionResource, MotionResourceSerialization.Read },
     };
     public List<DataBlock> DataBlocks { get; private set; } = [];
 
