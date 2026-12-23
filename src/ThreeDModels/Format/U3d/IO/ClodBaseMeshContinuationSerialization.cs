@@ -8,7 +8,7 @@ public class ClodBaseMeshContinuationSerialization
 {
     public const int FaceVerticesNum = 3;
 
-    public static DataBlock Read(U3dReader u3dReader)
+    public static DataBlock Read(U3dReader u3dReader, U3dContext u3dContext)
     {
         var meshName = u3dReader.ReadString();
         var chainIndex = u3dReader.ReadU32();
@@ -85,7 +85,7 @@ public class ClodBaseMeshContinuationSerialization
             textureCoordinates.Add(textureCoordinate);
         }
 
-        if (u3dReader.GetNamedBlock(meshName, chainIndex) is ClodMeshDeclaration clodMeshDeclaration)
+        if (u3dContext.GetNamedBlock(meshName, chainIndex) is ClodMeshDeclaration clodMeshDeclaration)
         {
             UInt32 cShading = (uint)clodMeshDeclaration.MaxMeshDescription.ShadingDescriptions.Count;
 

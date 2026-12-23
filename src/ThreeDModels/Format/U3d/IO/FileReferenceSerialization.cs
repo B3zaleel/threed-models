@@ -6,7 +6,7 @@ namespace ThreeDModels.Format.U3d.IO;
 
 public class FileReferenceSerialization
 {
-    public static DataBlock Read(U3dReader u3dReader)
+    public static DataBlock Read(U3dReader u3dReader, U3dContext u3dContext)
     {
         var scopeName = u3dReader.ReadString();
         var attributes = u3dReader.ReadU32();

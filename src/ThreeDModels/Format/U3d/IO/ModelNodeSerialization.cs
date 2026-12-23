@@ -5,7 +5,7 @@ namespace ThreeDModels.Format.U3d.IO;
 
 public class ModelNodeSerialization
 {
-    public static DataBlock Read(U3dReader u3dReader)
+    public static DataBlock Read(U3dReader u3dReader, U3dContext u3dContext)
     {
         var name = u3dReader.ReadString();
         var parentNodeCount = u3dReader.ReadU32();

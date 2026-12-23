@@ -4,7 +4,7 @@ namespace ThreeDModels.Format.U3d.IO;
 
 public class PriorityUpdateSerialization
 {
-    public static DataBlock Read(U3dReader u3dReader)
+    public static DataBlock Read(U3dReader u3dReader, U3dContext u3dContext)
     {
         var newPriority = u3dReader.ReadU32();
 
