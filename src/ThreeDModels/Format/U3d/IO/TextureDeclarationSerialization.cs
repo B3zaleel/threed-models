@@ -8,7 +8,7 @@ public class TextureDeclarationSerialization
     const ushort _aT_DEFAULT = 0x0000;
     const ushort _aT_EXTERNAL_CONT_IMAGE_FILE_REF = 0x0001;
 
-    public static DataBlock Read(U3dReader u3dReader)
+    public static DataBlock Read(U3dReader u3dReader, U3dContext u3dContext)
     {
         var name = u3dReader.ReadString();
         var textureImage = new TextureImageFormat()

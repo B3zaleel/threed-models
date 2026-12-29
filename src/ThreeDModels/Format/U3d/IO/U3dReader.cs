@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Text;
 using ThreeDModels.Format.U3d.DataBlocks;
@@ -54,7 +55,7 @@ public class U3dReader
     private static readonly UInt32[] _fastNotMask = { 0x0000FFFF, 0x00007FFF, 0x00003FFF, 0x00001FFF, 0x00000FFF };
     private static readonly UInt32[] _readCount = { 4, 3, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0 };
     private UInt32 _blockPriority = 0;
-    internal static readonly Dictionary<uint, Func<U3dReader, DataBlock>> DataBlockReaders = new()
+    internal static readonly Dictionary<uint, Func<U3dReader, U3dContext, DataBlock>> DataBlockReaders = new()
     {
         { BlockTypes.FileHeader, FileHeaderSerialization.Read },
         { BlockTypes.FileReference, FileReferenceSerialization.Read },
@@ -69,9 +70,9 @@ public class U3dReader
         { BlockTypes.ClodBaseMeshContinuation, ClodBaseMeshContinuationSerialization.Read },
         // { BlockTypes.ClodProgressiveMeshContinuation, ClodProgressiveMeshContinuationSerialization.Read },
         { BlockTypes.PointSetDeclaration, PointSetDeclarationSerialization.Read },
-        // { BlockTypes.PointSetContinuation, PointSetContinuationSerialization.Read },
+        { BlockTypes.PointSetContinuation, PointSetContinuationSerialization.Read },
         { BlockTypes.LineSetDeclaration, LineSetDeclarationSerialization.Read },
-        // { BlockTypes.LineSetContinuation, LineSetContinuationSerialization.Read },
+        { BlockTypes.LineSetContinuation, LineSetContinuationSerialization.Read },
         { BlockTypes.TwoDGlyphModifier, TwoDGlyphModifierSerialization.Read },
         { BlockTypes.SubdivisionModifier, SubdivisionModifierSerialization.Read },
         { BlockTypes.AnimationModifier, AnimationModifierSerialization.Read },
@@ -86,7 +87,7 @@ public class U3dReader
         { BlockTypes.TextureContinuation, TextureContinuationSerialization.Read },
         { BlockTypes.MotionResource, MotionResourceSerialization.Read },
     };
-    public List<DataBlock> DataBlocks { get; private set; } = [];
+    private List<DataBlock> _dataBlocks = [];
 
     public U3dReader()
     {
@@ -101,7 +102,7 @@ public class U3dReader
 
     public U3d Read(Stream stream)
     {
-        DataBlocks = [];
+        _dataBlocks = [];
         var data = new byte[stream.Length];
         stream.Read(data, 0, (int)stream.Length);
         // bit encoding initializations
@@ -122,7 +123,17 @@ public class U3dReader
 
         while (_dataPosition < _data.Length)
         {
-            var dataBlock = ReadBlock();
+            var context = new U3dContext(new ReadOnlyCollection<DataBlock>(_dataBlocks));
+            if (_high != 0x0000FFFF || _low != 0 || _underflow != 0 || _dataBitOffset != 0)
+            {
+                // reset the bit encoding state for the next block
+                _high = 0x0000FFFF;
+                _low = 0;
+                _underflow = 0;
+                _dataBitOffset = 0;
+                _contextManager = new ContextManager();
+            }
+            var dataBlock = ReadBlock(context);
             if (dataBlock == null)
             {
                 continue;
@@ -131,32 +142,23 @@ public class U3dReader
             {
                 _blockPriority = priorityUpdate.NewPriority;
             }
-            DataBlocks.Add(dataBlock);
+            _dataBlocks.Add(dataBlock);
         }
         return new U3d()
         {
-            DataBlocks = DataBlocks
+            DataBlocks = _dataBlocks
         };
     }
 
-    public DataBlock? ReadBlock()
+    public DataBlock? ReadBlock(U3dContext context)
     {
-        if (_high != 0x0000FFFF || _low != 0 || _underflow != 0 || _dataBitOffset != 0)
-        {
-            // reset the bit encoding state for the next block
-            _high = 0x0000FFFF;
-            _low = 0;
-            _underflow = 0;
-            _dataBitOffset = 0;
-            _contextManager = new ContextManager();
-        }
         var blockType = ReadU32();
         var dataSize = ReadU32();
         var metadataSize = ReadU32();
         var dataBlockStartPosition = GetPosition();
         _blockContextStack.Push(Tuple.Create(blockType, dataBlockStartPosition, dataBlockStartPosition + dataSize));
 
-        if (!DataBlockReaders.TryGetValue(blockType, out Func<U3dReader, DataBlock>? dataBlockReader))
+        if (!DataBlockReaders.TryGetValue(blockType, out Func<U3dReader, U3dContext, DataBlock>? dataBlockReader))
         {
 #if DEBUG
             Debug.WriteLine($"Encountered a block having a type `{blockType}` with an unknown reader.");
@@ -167,7 +169,7 @@ public class U3dReader
             SkipPadding();
             return null;
         }
-        var dataBlock = dataBlockReader.Invoke(this);
+        var dataBlock = dataBlockReader.Invoke(this, context);
         // skip any remaining data if the block reader did not read all the data
         var blockBounds = _blockContextStack.Pop();
         var bytesRead = blockBounds.Item3 - blockBounds.Item2;
@@ -673,15 +675,7 @@ public class U3dReader
         return (int)paddingSize;
     }
 
-    public DataBlock? GetNamedBlock(string name, UInt32 chainIndex)
-    {
-        var block = DataBlocks.Find(block => block is INamedBlock namedBlock && namedBlock.Name == name);
-        return block is ModifierChain modifierChain // && modifierChain.ModifierDeclarationBlocks.Count > chainIndex
-            ? modifierChain.ModifierDeclarationBlocks[(int)chainIndex]
-            : block;
-    }
-
-    public U3dReader AddBlockReader(UInt32 blockType, Func<U3dReader, DataBlock> blockReader)
+    public U3dReader AddBlockReader(UInt32 blockType, Func<U3dReader, U3dContext, DataBlock> blockReader)
     {
         if (blockType >= MinNewBlockType && blockType <= MaxNewBlockType && !DataBlockReaders.ContainsKey(blockType))
         {

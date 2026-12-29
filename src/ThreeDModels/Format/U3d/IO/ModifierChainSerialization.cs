@@ -6,7 +6,7 @@ namespace ThreeDModels.Format.U3d.IO;
 
 public class ModifierChainSerialization
 {
-    public static DataBlock Read(U3dReader u3dReader)
+    public static DataBlock Read(U3dReader u3dReader, U3dContext u3dContext)
     {
         var name = u3dReader.ReadString();
         var type = (ModifierChainType)u3dReader.ReadU32();
@@ -55,7 +55,16 @@ public class ModifierChainSerialization
 
         for (int i = 0; i < modifierCount; i++)
         {
-            var modifierDeclarationBlock = u3dReader.ReadBlock();
+            var modifierContext = u3dContext.WithDataBlock(new ModifierChain
+            {
+                Name = name,
+                Type = type,
+                Attributes = attributes,
+                BoundingSphere = boundingSphere,
+                AxisAlignedBoundingBox = axisAlignedBoundingBox,
+                ModifierDeclarationBlocks = modifierDeclarationBlocks
+            });
+            var modifierDeclarationBlock = u3dReader.ReadBlock(modifierContext);
             if (modifierDeclarationBlock is not null)
             {
                 modifierDeclarationBlocks.Add(modifierDeclarationBlock);

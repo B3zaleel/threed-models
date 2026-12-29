@@ -7,7 +7,7 @@ namespace ThreeDModels.Format.U3d.IO;
 
 public class PointSetDeclarationSerialization
 {
-    public static DataBlock Read(U3dReader u3dReader)
+    public static DataBlock Read(U3dReader u3dReader, U3dContext u3dContext)
     {
         var name = u3dReader.ReadString();
         var chainIndex = u3dReader.ReadU32();
@@ -50,7 +50,7 @@ public class PointSetDeclarationSerialization
             TextureCoordinateCount = textureCoordinateCount,
             ShadingDescriptions = shadingDescriptions,
         };
-        var resourceDescription = new ResourceDescription()
+        var resourceDescription = new PointSetResourceDescription()
         {
             QualityFactors = new QualityFactors()
             {
@@ -66,12 +66,12 @@ public class PointSetDeclarationSerialization
                 DiffuseColor = u3dReader.ReadF32(),
                 SpecularColor = u3dReader.ReadF32(),
             },
-            ResourceParameters = new ResourceParameters()
-            {
-                NormalCrease = u3dReader.ReadF32(),
-                NormalUpdate = u3dReader.ReadF32(),
-                NormalTolerance = u3dReader.ReadF32(),
-            },
+            ResourceParameters =
+            [
+                u3dReader.ReadU32(),
+                u3dReader.ReadU32(),
+                u3dReader.ReadU32(),
+            ],
         };
         var boneCount = u3dReader.ReadU32();
         var bones = new List<Bone>((int)boneCount);
@@ -192,9 +192,9 @@ public class PointSetDeclarationSerialization
         u3dWriter.WriteF32(pointSetDeclaration.ResourceDescription.InverseQuantization.TextureCoordinate);
         u3dWriter.WriteF32(pointSetDeclaration.ResourceDescription.InverseQuantization.DiffuseColor);
         u3dWriter.WriteF32(pointSetDeclaration.ResourceDescription.InverseQuantization.SpecularColor);
-        u3dWriter.WriteF32(pointSetDeclaration.ResourceDescription.ResourceParameters.NormalCrease);
-        u3dWriter.WriteF32(pointSetDeclaration.ResourceDescription.ResourceParameters.NormalUpdate);
-        u3dWriter.WriteF32(pointSetDeclaration.ResourceDescription.ResourceParameters.NormalTolerance);
+        u3dWriter.WriteF32(pointSetDeclaration.ResourceDescription.ResourceParameters[0]);
+        u3dWriter.WriteF32(pointSetDeclaration.ResourceDescription.ResourceParameters[1]);
+        u3dWriter.WriteF32(pointSetDeclaration.ResourceDescription.ResourceParameters[3]);
         u3dWriter.WriteU32((UInt32)pointSetDeclaration.SkeletonDescription.Count);
         foreach (var skeletonDescription in pointSetDeclaration.SkeletonDescription)
         {
