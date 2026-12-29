@@ -70,7 +70,7 @@ public class U3dReader
         { BlockTypes.ClodBaseMeshContinuation, ClodBaseMeshContinuationSerialization.Read },
         // { BlockTypes.ClodProgressiveMeshContinuation, ClodProgressiveMeshContinuationSerialization.Read },
         { BlockTypes.PointSetDeclaration, PointSetDeclarationSerialization.Read },
-        // { BlockTypes.PointSetContinuation, PointSetContinuationSerialization.Read },
+        { BlockTypes.PointSetContinuation, PointSetContinuationSerialization.Read },
         { BlockTypes.LineSetDeclaration, LineSetDeclarationSerialization.Read },
         // { BlockTypes.LineSetContinuation, LineSetContinuationSerialization.Read },
         { BlockTypes.TwoDGlyphModifier, TwoDGlyphModifierSerialization.Read },
