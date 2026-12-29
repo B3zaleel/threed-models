@@ -72,7 +72,7 @@ public class U3dReader
         { BlockTypes.PointSetDeclaration, PointSetDeclarationSerialization.Read },
         { BlockTypes.PointSetContinuation, PointSetContinuationSerialization.Read },
         { BlockTypes.LineSetDeclaration, LineSetDeclarationSerialization.Read },
-        // { BlockTypes.LineSetContinuation, LineSetContinuationSerialization.Read },
+        { BlockTypes.LineSetContinuation, LineSetContinuationSerialization.Read },
         { BlockTypes.TwoDGlyphModifier, TwoDGlyphModifierSerialization.Read },
         { BlockTypes.SubdivisionModifier, SubdivisionModifierSerialization.Read },
         { BlockTypes.AnimationModifier, AnimationModifierSerialization.Read },
